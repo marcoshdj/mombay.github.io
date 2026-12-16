@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mombay Nombela</title>
+<meta name="claude:search" content="Prototipo de web para una discoteca de pueblo: agenda de fiestas, plano interactivo de la sala y reserva de mesas VIP en modo demostración. Incluye precios de entradas y barra, eventos privados, cómo llegar desde los pueblos cercanos y normas de acceso. Estética nocturna en negro con azul eléctrico y violeta, como un cartel de club.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE occasion: club night poster, confident and tidy
+   IDEA the venue's own floor plan, like the laminated plan a doorman uses for VIP tables
+   PICTURE interactive SVG plan of the 150 m² room: dance floor, DJ booth, bar, VIP tables you tap to book
+   COLOUR night ground #08080d, white ink, electric blue #2f5bff leads, violet #8b6cff support, cyan #22d3ee for free tables
+   TYPE Unbounded (display) + Inter (text)
+   LAYOUT laptop: title row + next night, then plan (left, wide) beside booking panel; phone: title, plan, panel stacked */
+:root{color-scheme:dark;--bg:#08080d;--panel:#12121b;--line:#262636;--ink:#f4f4fa;--mute:#a4a4bd;--blue:#2f5bff;--vio:#8b6cff;--free:#22d3ee;--busy:#3a3a4d;--warn:#ffb020}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Unbounded,Inter,sans-serif;line-height:1.05;letter-spacing:-.02em;margin:0;text-wrap:balance}
+h2{font-size:clamp(26px,4vw,40px);margin-bottom:18px}
+h3{font-size:18px}
+a{color:var(--free)}
+.band{padding-block:clamp(28px,4vw,64px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.mute{color:var(--mute)}
+.small{font-size:13px;color:var(--mute)}
+button,input,select{font:inherit;font-size:16px}
+.btn{min-height:44px;padding:10px 18px;border-radius:10px;border:1px solid var(--blue);background:var(--blue);color:#fff;font-weight:600;cursor:pointer}
+.btn.ghost{background:transparent;color:var(--ink);border-color:var(--line)}
+.btn:hover{filter:brightness(1.12)}
+.btn:focus-visible,input:focus-visible,select:focus-visible,.tbl:focus-visible{outline:3px solid var(--free);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.proto{background:var(--warn);color:#1b1300;font-size:14px;padding:8px max(5vw,16px);text-align:center}
+nav{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+nav .wrap{display:flex;align-items:center;gap:20px;padding:12px max(5vw,16px);flex-wrap:wrap}
+.logo{font-family:Unbounded,sans-serif;font-weight:800;font-size:20px;color:#fff;text-decoration:none;letter-spacing:.02em}
+.logo span{color:var(--vio)}
+.links{display:flex;gap:16px;flex-wrap:wrap;margin-left:auto;font-size:15px}
+.links a{color:var(--mute);text-decoration:none}
+.links a:hover{color:#fff}
+</style>
+<div class="proto"><b>Prototipo de propuesta.</b> No es la web oficial del local: fechas, precios y plano son de ejemplo y las reservas no se envían a nadie.</div>
+<nav><div class="wrap"><a class="logo" href="#top">MOMBAY<span>.</span></a>
+<div class="links"><a href="#reservas">Plano y reservas</a><a href="#agenda">Agenda</a><a href="#precios">Precios</a><a href="#privados">Eventos privados</a><a href="#llegar">Cómo llegar</a><a href="#normas">Normas</a></div></div></nav>
+
+<style>
+.hero .wrap{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:28px;align-items:end}
+.hero h1{font-size:clamp(34px,5.4vw,58px)}
+.hero p{max-width:60ch;margin:14px 0 0;color:var(--mute);font-size:17px}
+.next{background:var(--blue);border-radius:16px;padding:20px;color:#fff}
+.next .k{font-size:13px;opacity:.85}
+.next .d{font-family:Unbounded,sans-serif;font-size:26px;font-weight:700;margin:4px 0}
+.next .row{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+.next .btn{background:#fff;color:#0d1550;border-color:#fff}
+@media(max-width:760px){.hero .wrap{grid-template-columns:minmax(0,1fr)}}
+</style>
+<header class="band hero" id="top"><div class="wrap">
+<div><h1>La noche de la Sierra, en Nombela</h1>
+<p>Discoteca en Calle Ancha, 1. Viernes, sábados y vísperas de festivo con DJ residente, fiestas temáticas y mesas VIP que puedes reservar desde aquí.</p></div>
+<div class="next" id="next"></div>
+</div></header>
+
+<style>
+.book{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:24px;align-items:start}
+.plan{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:14px}
+.p3d{position:relative;height:470px;border-radius:12px;overflow:hidden;background:#0b0b0e;touch-action:pan-y;cursor:grab}
+.p3d canvas{display:block;width:100%;height:100%}
+.p3d.drag{cursor:grabbing}.p3d.hov{cursor:pointer}
+.p3d-ctrl{position:absolute;top:10px;right:10px;display:flex;gap:6px;z-index:2}
+.p3d-ctrl button{background:#16161ccc;color:#eee;border:1px solid #3a3a48;border-radius:8px;padding:6px 10px;font:600 12px Inter,sans-serif;cursor:pointer;backdrop-filter:blur(6px)}
+.p3d-ctrl button.on{background:#7a2fd0;border-color:#a060f0}
+.p3d-hint{position:absolute;left:12px;bottom:10px;font-size:11px;color:#8a8aa0;pointer-events:none}
+.p3d-tip{position:absolute;z-index:3;pointer-events:none;background:#0b0b12ee;border:1px solid #3a3a48;border-radius:8px;padding:6px 9px;font-size:12px;white-space:nowrap;transform:translate(-50%,-120%)}
+.p3d-fail[hidden]{display:none}
+.p3d-fail{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:30px;color:#bbb}
+.chips{display:flex;flex-wrap:wrap;gap:6px;padding:10px 4px 2px}
+.chips button{border:1px solid #33334a;background:#12121c;color:#e6e6f0;border-radius:999px;padding:6px 11px;font:500 12px Inter,sans-serif;cursor:pointer;display:flex;align-items:center;gap:6px}
+.chips button i{width:9px;height:9px;border-radius:50%;display:inline-block}
+.chips button[aria-pressed="true"]{background:#fff;color:#0b0b12;border-color:#fff}
+.chips button:disabled{opacity:.4;cursor:not-allowed;text-decoration:line-through}
+@media(max-width:600px){.p3d{height:360px}.p3d-hint{display:none}}
+
+.plan svg text{font-family:Inter,sans-serif;fill:#d9d9ea;font-size:13px;pointer-events:none}
+.tbl{cursor:pointer;outline:none}
+.tbl circle,.tbl rect{transition:fill .15s}
+.leg{display:flex;gap:16px;flex-wrap:wrap;font-size:14px;color:var(--mute);padding:10px 6px 2px}
+.leg i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:20px}
+.field{margin-bottom:12px}
+.field label{display:block;font-size:14px;color:var(--mute);margin-bottom:4px}
+.field input,.field select{width:100%;min-height:44px;padding:9px 12px;border-radius:10px;border:1px solid var(--line);background:#0c0c13;color:var(--ink)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.chk{display:flex;gap:10px;align-items:flex-start;font-size:14px;color:var(--mute);margin:6px 0}
+.chk input{width:20px;height:20px;margin-top:2px;flex:none}
+.sel{border:1px dashed var(--line);border-radius:12px;padding:12px;margin-bottom:14px}
+.sel b{font-family:Unbounded,sans-serif;font-size:16px}
+.err{color:#ff8a8a;font-size:14px;min-height:20px}
+.ok{background:#0d2a1f;border:1px solid #1f7a55;border-radius:14px;padding:16px;margin-top:6px}
+.ok .code{font-family:Unbounded,sans-serif;font-size:24px;color:#7cf0c0}
+.mine{margin-top:18px}
+.mine li{display:flex;justify-content:space-between;gap:10px;align-items:center;border-top:1px solid var(--line);padding:10px 0;list-style:none}
+.mine ul{padding:0;margin:8px 0 0}
+.mine button{min-height:40px;padding:6px 12px;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--ink);cursor:pointer}
+@media(max-width:860px){.book{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band" id="reservas" style="background:#0b0b12"><div class="wrap">
+<h2>Plano y reservas de mesas</h2>
+<div class="book">
+<div class="plan">
+<div class="p3d" id="p3d" aria-label="Plano 3D de la sala. Usa la lista de mesas de debajo para elegir con teclado.">
+<div class="p3d-ctrl"><button type="button" id="v3d" class="on">3D</button><button type="button" id="vtop">Desde arriba</button><button type="button" id="zin" aria-label="Acercar">+</button><button type="button" id="zout" aria-label="Alejar">−</button></div>
+<div class="p3d-tip" id="p3tip" hidden></div>
+<div class="p3d-hint">Arrastra para girar · rueda o botones para zoom · toca una mesa para elegirla</div>
+<div class="p3d-fail" id="p3fail" hidden>Tu navegador no puede mostrar el plano 3D. Elige tu mesa en la lista de abajo.</div>
+</div>
+<div class="leg"><span><i style="background:#d070e0"></i>Reservado con sofá</span><span><i style="background:#5fb4ea"></i>Mesa de pista</span><span><i style="background:#d4e030"></i>Balcón</span><span><i style="background:#3a3a46"></i>Reservada</span><span><i style="background:#fff"></i>Tu selección</span></div>
+<div class="chips" id="chips" role="group" aria-label="Mesas"></div>
+<p class="small" style="padding:0 6px">Plano basado en la distribución real del local; medidas aproximadas.</p>
+</div>
+<div class="panel">
+<form id="form" novalidate>
+<div class="field"><label for="date">Noche</label><select id="date"></select></div>
+<div class="sel" id="selbox"><span class="mute">Toca una mesa libre en el plano o en la lista.</span></div>
+<div class="two">
+<div class="field"><label for="pax">Personas</label><input id="pax" type="number" min="2" max="10" value="6" inputmode="numeric"></div>
+<div class="field"><label for="pack">Pack</label><select id="pack"></select></div>
+</div>
+<div class="field"><label for="name">Nombre de quien reserva</label><input id="name" autocomplete="name" placeholder="Nombre y apellido"></div>
+<div class="field"><label for="phone">Teléfono</label><input id="phone" type="tel" autocomplete="tel" placeholder="600 000 000" inputmode="tel"></div>
+<label class="chk"><input type="checkbox" id="adult">Todas las personas del grupo son mayores de 18 años y traerán DNI.</label>
+<label class="chk"><input type="checkbox" id="rules">Acepto las normas de acceso y que la mesa se libera a la 1:00 si no llegamos.</label>
+<div class="err" id="err" role="alert"></div>
+<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"><button class="btn" type="submit">Reservar mesa</button><span class="small" id="total"></span></div>
+</form>
+<div id="okbox"></div>
+<div class="mine"><h3>Tus reservas</h3><ul id="mine"></ul></div>
+</div>
+</div>
+</div></section>
+
+<style>
+.ag{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px}
+.ev{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:8px}
+.ev .when{font-family:Unbounded,sans-serif;font-size:20px;white-space:nowrap}
+.ev .th{font-weight:700;font-size:17px}
+.ev .meta{font-size:14px;color:var(--mute)}
+.ev .btn{margin-top:auto;align-self:flex-start}
+</style>
+<section class="band" id="agenda"><div class="wrap">
+<h2>Agenda</h2>
+<p class="small" style="margin-top:-8px">Calendario de ejemplo desde la reapertura prevista en Semana Santa de 2027.</p>
+<div class="ag" id="ag"></div>
+</div></section>
+
+<style>
+.prices{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:20px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px}
+.pl{list-style:none;padding:0;margin:10px 0 0}
+.pl li{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-top:1px solid var(--line)}
+.pl b{white-space:nowrap;font-variant-numeric:tabular-nums}
+</style>
+<section class="band" id="precios" style="background:#0b0b12"><div class="wrap">
+<h2>Entradas y barra</h2>
+<div class="prices">
+<div class="card"><h3>Entradas</h3><ul class="pl">
+<li><span>Antes de las 00:30</span><b>Gratis</b></li><li><span>Anticipada online, con consumición</span><b>6 €</b></li>
+<li><span>Taquilla, con copa</span><b>8 €</b></li><li><span>Fiestas especiales, con copa</span><b>10 €</b></li></ul></div>
+<div class="card"><h3>Barra</h3><ul class="pl">
+<li><span>Copa</span><b>7 €</b></li><li><span>Copa premium</span><b>9 €</b></li><li><span>Cerveza o refresco</span><b>3 €</b></li>
+<li><span>Agua</span><b>2 €</b></li><li><span>Chupito</span><b>2 €</b></li></ul></div>
+<div class="card"><h3>Mesas VIP</h3><ul class="pl" id="packs"></ul></div>
+</div>
+<p class="small">Precios de ejemplo con IVA incluido.</p>
+</div></section>
+
+<style>
+.priv{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;align-items:start}
+.priv ul{padding-left:20px;color:var(--mute)}
+@media(max-width:760px){.priv{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band" id="privados"><div class="wrap priv">
+<div><h2>Eventos privados</h2>
+<p class="mute">Alquila la sala los jueves o domingos para cumpleaños, quintos, despedidas, peñas o cenas de empresa. Incluye equipo de sonido, DJ si lo quieres, barra con camarero y limpieza.</p>
+<ul><li>Hasta 120 personas.</li><li>Alquiler desde 300 € más consumo mínimo.</li><li>Sesiones de 14 a 17 años solo con autorización previa, sin alcohol y hasta las 22:00.</li></ul></div>
+<div class="panel"><form id="pform" novalidate>
+<div class="two"><div class="field"><label for="ptype">Tipo de evento</label><select id="ptype"><option>Cumpleaños</option><option>Quintos</option><option>Despedida</option><option>Peña o asociación</option><option>Empresa</option></select></div>
+<div class="field"><label for="ppax">Invitados</label><input id="ppax" type="number" min="10" max="120" value="40"></div></div>
+<div class="two"><div class="field"><label for="pdate">Fecha deseada</label><input id="pdate" type="date"></div>
+<div class="field"><label for="pphone">Teléfono</label><input id="pphone" type="tel" placeholder="600 000 000"></div></div>
+<div class="field"><label for="pname">Nombre</label><input id="pname" placeholder="Nombre y apellido"></div>
+<div class="err" id="perr" role="alert"></div>
+<button class="btn" type="submit">Pedir presupuesto</button>
+</form><div id="pok"></div></div>
+</div></section>
+
+<style>
+.go{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:28px}
+.dist{list-style:none;padding:0;margin:0}
+.dist li{display:grid;grid-template-columns:9em minmax(0,1fr) auto;gap:12px;align-items:center;padding:7px 0}
+.bar{height:10px;border-radius:5px;background:var(--blue)}
+.dist b{white-space:nowrap;font-variant-numeric:tabular-nums;font-weight:600}
+@media(max-width:760px){.go{grid-template-columns:minmax(0,1fr)}.dist li{grid-template-columns:7.5em minmax(0,1fr) auto}}
+</style>
+<section class="band" id="llegar" style="background:#0b0b12"><div class="wrap">
+<h2>Cómo llegar</h2>
+<div class="go">
+<div><ul class="dist" id="dist"></ul><p class="small">Distancias aproximadas por carretera hasta Nombela.</p></div>
+<div class="card"><h3>Calle Ancha, 1 · 45917 Nombela (Toledo)</h3>
+<p class="mute">En el centro del pueblo. Aparca en las calles cercanas y no bloquees accesos de vecinos.</p>
+<h3 style="margin-top:16px">Ruta nocturna</h3>
+<p class="mute">Las noches de fiesta especial habrá microbús Escalona · Almorox · Nombela, 4 € por trayecto con reserva previa. Si bebes, no conduzcas.</p></div>
+</div></div></section>
+
+<style>
+.rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+.rules div{border-top:3px solid var(--vio);padding-top:12px}
+.rules p{color:var(--mute);margin:6px 0 0}
+</style>
+<section class="band" id="normas"><div class="wrap">
+<h2>Normas de acceso</h2>
+<div class="rules">
+<div><h3>Solo mayores de 18</h3><p>Pedimos DNI en la puerta. No servimos alcohol a menores en ningún caso.</p></div>
+<div><h3>Horario</h3><p>Viernes, sábados y vísperas de 00:00 al cierre que marque la licencia. La música se apaga a la hora de cierre y la sala se desaloja en 30 minutos.</p></div>
+<div><h3>Aforo controlado</h3><p>Cuando la sala se llena, se entra según van saliendo. Las entradas anticipadas tienen preferencia.</p></div>
+<div><h3>Derecho de admisión</h3><p>Con criterios públicos y no discriminatorios. Prohibido entrar con objetos peligrosos.</p></div>
+</div></div></section>
+
+<style>
+footer{border-top:1px solid var(--line);padding:28px max(5vw,16px);color:var(--mute);font-size:14px}
+footer .wrap{display:flex;gap:20px;justify-content:space-between;flex-wrap:wrap}
+</style>
+<footer><div class="wrap">
+<div><span class="logo">MOMBAY<span>.</span></span><br>Calle Ancha, 1 · Nombela (Toledo)</div>
+<div>Reservas y eventos: 600 000 000 (número de ejemplo)<br>Prototipo para la propuesta de nueva gestión · 2026</div>
+</div></footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+/* Plano 3D de Mombay (basado en el editor de plano de Marcos). Coordenadas = píxeles del plano 2D. */
+function initPlan3D(el, TABLES, onPick){
+ const fail=()=>{el.querySelector("#p3fail").hidden=false;el.style.cursor="default";return null};
+ if(!window.THREE)return fail();
+ let ren;
+ try{ren=new THREE.WebGLRenderer({antialias:true});}catch(e){return fail();}
+ const S=0.1;
+ const R=(n,x,y,w,d,h,c,extra={})=>Object.assign({n,x:x+w/2,y:y+d/2,w,d,h,c},extra);
+ const P=(n,pts,h,c)=>{const cx=pts.reduce((a,p)=>a+p[0],0)/pts.length,cy=pts.reduce((a,p)=>a+p[1],0)/pts.length;return{n,x:cx,y:cy,h,c,pts:pts.map(p=>[p[0]-cx,p[1]-cy])}};
+ const SOFA="#3a3a44";
+ const STATIC=[
+  R("ASEOS",40,55,150,100,0.15,"#2c2c34"),
+  R("SHISHA",40,228,140,87,0.15,"#2c2c34"),
+  P("BARRA",[[40,315],[180,328],[180,705],[35,720]],1.8,"#4a4a55"),
+  R("DJ",680,243,80,92,1.2,"#33333c"),
+  R("",435,497,325,53,0.9,"#2f2f38"),
+  R("",303,418,14,14,8,"#222"),
+  R("",305,85,30,115,1.5,SOFA),R("",335,62,180,30,1.5,SOFA),R("",515,85,30,115,1.5,SOFA),
+  R("",305,55,30,30,1.7,SOFA,{cyl:1}),R("",305,200,30,30,1.7,SOFA,{cyl:1}),
+  R("",515,55,30,30,1.7,SOFA,{cyl:1}),R("",515,200,30,30,1.7,SOFA,{cyl:1}),
+  R("",403,610,30,165,1.5,SOFA),
+  R("PISTA",340,280,240,190,0.02,"#1f1f2a")
+ ];
+ const WALLS=[[40,55,558,55],[558,55,558,243],[558,243,760,243],[760,243,760,550],[760,550,435,550],[435,550,435,908],
+  [435,825,305,825],[305,825,305,905],[40,55,40,822],[40,822,185,822],[185,822,185,975],[40,155,190,155],[190,55,190,155]];
+ const FLOOR=[[40,55],[558,55],[558,243],[760,243],[760,550],[435,550],[435,825],[305,825],[305,975],[185,975],[185,822],[40,822]];
+
+ const scene=new THREE.Scene();scene.background=new THREE.Color(0x0b0b0e);
+ const cam=new THREE.PerspectiveCamera(45,1,0.1,1000);
+ ren.setPixelRatio(Math.min(devicePixelRatio,2));el.prepend(ren.domElement);
+ scene.add(new THREE.AmbientLight(0xffffff,0.65));
+ const dl=new THREE.DirectionalLight(0xffffff,0.8);dl.position.set(30,80,20);scene.add(dl);
+
+ const fs=new THREE.Shape(FLOOR.map(p=>new THREE.Vector2(p[0]*S,p[1]*S)));
+ const fg=new THREE.ShapeGeometry(fs);fg.rotateX(Math.PI/2);
+ scene.add(new THREE.Mesh(fg,new THREE.MeshStandardMaterial({color:0x1a1a20,side:THREE.DoubleSide})));
+ const wallMat=new THREE.MeshStandardMaterial({color:0xcfcfd6,transparent:true,opacity:0.45});
+ WALLS.forEach(([a,b,c,d])=>{const L=Math.hypot(c-a,d-b)*S,m=new THREE.Mesh(new THREE.BoxGeometry(L,3.5,0.25),wallMat);
+  m.position.set((a+c)/2*S,1.75,(b+d)/2*S);m.rotation.y=-Math.atan2(d-b,c-a);scene.add(m)});
+
+ function floorLabel(text,w,d,y,rot){
+  const cv=document.createElement("canvas");cv.width=256;cv.height=Math.max(32,Math.round(256*d/w));
+  const x=cv.getContext("2d");x.fillStyle="rgba(255,255,255,.85)";x.font="bold 40px system-ui,sans-serif";x.textAlign="center";x.textBaseline="middle";x.fillText(text,128,cv.height/2);
+  const m=new THREE.Mesh(new THREE.PlaneGeometry(w,Math.min(d,w*cv.height/256)),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(cv),transparent:true,depthWrite:false}));
+  m.rotation.x=-Math.PI/2;if(rot)m.rotation.z=rot;m.position.y=y+0.03;return m;
+ }
+ function box(it,mat){
+  let mesh;
+  if(it.pts){const sh=new THREE.Shape(it.pts.map(p=>new THREE.Vector2(p[0]*S,p[1]*S)));
+   const g=new THREE.ExtrudeGeometry(sh,{depth:it.h,bevelEnabled:false});g.rotateX(Math.PI/2);g.translate(0,it.h,0);mesh=new THREE.Mesh(g,mat);}
+  else if(it.cyl){mesh=new THREE.Mesh(new THREE.CylinderGeometry(it.w*S/2,it.w*S/2,it.h,28),mat);mesh.position.y=it.h/2;}
+  else{mesh=new THREE.Mesh(new THREE.BoxGeometry(it.w*S,it.h,it.d*S),mat);mesh.position.y=it.h/2;}
+  return mesh;
+ }
+ STATIC.forEach(it=>{
+  const g=new THREE.Group();g.add(box(it,new THREE.MeshStandardMaterial({color:it.c,roughness:.6})));
+  if(it.n){if(it.pts)g.add(floorLabel(it.n,10,10,it.h,Math.PI/2));else g.add(floorLabel(it.n,it.w*S,Math.min(it.d*S,it.w*S*0.6),it.h));}
+  g.position.set(it.x*S,0,it.y*S);scene.add(g);
+ });
+
+ // mesas reservables
+ function tag(text){
+  const cv=document.createElement("canvas");cv.width=256;cv.height=64;const x=cv.getContext("2d");
+  x.fillStyle="rgba(11,11,18,.85)";x.beginPath();x.roundRect?x.roundRect(4,8,248,48,24):x.rect(4,8,248,48);x.fill();
+  x.fillStyle="#fff";x.font="600 26px system-ui,sans-serif";x.textAlign="center";x.textBaseline="middle";x.fillText(text,128,33);
+  const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(cv),transparent:true,depthTest:false}));
+  sp.scale.set(10,2.5,1);return sp;
+ }
+ const TB={};
+ TABLES.forEach(t=>{
+  const mat=new THREE.MeshStandardMaterial({color:t.c,roughness:.5,emissive:t.c,emissiveIntensity:.45});
+  const cx=t.parts.reduce((a,p)=>a+p.x,0)/t.parts.length,cy=t.parts.reduce((a,p)=>a+p.y,0)/t.parts.length;
+  const g=new THREE.Group(),ms=[];
+  t.parts.forEach(p=>{const mesh=box({w:p.w,d:p.d,h:t.h},mat);mesh.position.x=(p.x-cx)*S;mesh.position.z=(p.y-cy)*S;mesh.userData.id=t.id;g.add(mesh);ms.push(mesh)});
+  const sp=tag(t.name);sp.position.y=t.h+2.4;g.add(sp);
+  g.position.set(cx*S,0,cy*S);scene.add(g);
+  TB[t.id]={t,g,ms,mat,sp};
+ });
+ const meshes=Object.values(TB).flatMap(o=>o.ms);
+
+ // cámara orbital
+ const CENTER=new THREE.Vector3(40,0,40),CTOP=new THREE.Vector3(40,0,51.5);
+ let tgt=CENTER.clone(),th=0,ph=0.95,dist=92,goal=null;
+ function upd(){cam.position.set(tgt.x+dist*Math.sin(ph)*Math.sin(th),tgt.y+dist*Math.cos(ph),tgt.z+dist*Math.sin(ph)*Math.cos(th));cam.lookAt(tgt)}
+ function size(){const w=el.clientWidth,h=el.clientHeight;ren.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();
+  if(w<500&&!size.done)dist=125;size.done=1}
+ new ResizeObserver(size).observe(el);size();upd();
+
+ // interacción
+ const rc=new THREE.Raycaster(),m2=new THREE.Vector2(),tip=el.querySelector("#p3tip");
+ let down=null,last=null,moved=0,hover=null,busySet=new Set(),selId=null;
+ function hit(e){const r=ren.domElement.getBoundingClientRect();m2.set((e.clientX-r.left)/r.width*2-1,-((e.clientY-r.top)/r.height)*2+1);
+  rc.setFromCamera(m2,cam);const h=rc.intersectObjects(meshes)[0];return h?h.object.userData.id:null}
+ const cv=ren.domElement;
+ cv.addEventListener("contextmenu",e=>e.preventDefault());
+ cv.addEventListener("pointerdown",e=>{down={x:e.clientX,y:e.clientY,b:e.button,s:e.shiftKey};last={x:e.clientX,y:e.clientY};moved=0;cv.setPointerCapture(e.pointerId)});
+ cv.addEventListener("pointermove",e=>{
+  if(down){const dx=e.clientX-last.x,dy=e.clientY-last.y;last={x:e.clientX,y:e.clientY};moved+=Math.abs(dx)+Math.abs(dy);
+   if(moved>4){el.classList.add("drag");goal=null;
+    if(down.b===2||down.s){const k=dist*0.0016,r=new THREE.Vector3().setFromMatrixColumn(cam.matrix,0),f=new THREE.Vector3(-Math.sin(th),0,-Math.cos(th));tgt.addScaledVector(r,-dx*k).addScaledVector(f,dy*k)}
+    else{th-=dx*0.006;if(e.pointerType!=="touch")ph=Math.min(1.45,Math.max(0.05,ph-dy*0.006))}
+    upd();}
+   return}
+  const id=hit(e);hover=id;el.classList.toggle("hov",!!id&&!busySet.has(id));
+  if(id){const t=TB[id].t,r=el.getBoundingClientRect();tip.hidden=false;tip.style.left=(e.clientX-r.left)+"px";tip.style.top=(e.clientY-r.top)+"px";
+   tip.textContent=busySet.has(id)?`${t.name} · reservada`:`${t.name} · hasta ${t.cap} personas`}else tip.hidden=true;
+ });
+ const end=e=>{if(down&&moved<=4&&down.b===0){const id=hit(e);if(id&&!busySet.has(id))onPick(id)}down=null;el.classList.remove("drag")};
+ cv.addEventListener("pointerup",end);
+ cv.addEventListener("pointercancel",()=>{down=null;el.classList.remove("drag")});
+ cv.addEventListener("pointerleave",()=>{tip.hidden=true;hover=null});
+ cv.addEventListener("wheel",e=>{e.preventDefault();dist=Math.min(260,Math.max(25,dist*(1+e.deltaY*0.001)));upd()},{passive:false});
+ const btn=id=>el.querySelector("#"+id);
+ const setView=(top)=>{btn("v3d").classList.toggle("on",!top);btn("vtop").classList.toggle("on",top);goal={th:0,ph:top?0.05:0.95,dist:(el.clientWidth<500?1.45:1)*(top?118:92),c:top?CTOP:CENTER}};
+ btn("v3d").onclick=()=>setView(false);btn("vtop").onclick=()=>setView(true);
+ btn("zin").onclick=()=>{dist=Math.max(25,dist*0.8);upd()};btn("zout").onclick=()=>{dist=Math.min(260,dist*1.25);upd()};
+
+ // estado
+ function paint(b,sel){
+  busySet=b;selId=sel;
+  Object.values(TB).forEach(({t,mat,sp})=>{
+   if(t.id===sel){mat.color.set("#ffffff");mat.emissive.set("#ffffff");mat.emissiveIntensity=.55}
+   else if(b.has(t.id)){mat.color.set("#3a3a46");mat.emissive.set("#000000");mat.emissiveIntensity=0}
+   else{mat.color.set(t.c);mat.emissive.set(t.c);mat.emissiveIntensity=.45}
+   sp.material.opacity=b.has(t.id)&&t.id!==sel?.35:1;
+  });
+ }
+
+ // bucle (solo cuando el plano está en pantalla)
+ let vis=true;new IntersectionObserver(es=>{vis=es[0].isIntersecting}).observe(el);
+ (function loop(time){requestAnimationFrame(loop);if(!vis)return;
+  if(goal){th+=(goal.th-th)*.12;ph+=(goal.ph-ph)*.12;dist+=(goal.dist-dist)*.12;tgt.lerp(goal.c,.12);upd();
+   if(Math.abs(goal.ph-ph)<.002&&Math.abs(goal.dist-dist)<.05)goal=null}
+  if(selId&&TB[selId]){const o=TB[selId];o.mat.emissiveIntensity=.45+.25*Math.sin(time/250)}
+  if(hover&&hover!==selId&&!busySet.has(hover))TB[hover].mat.emissiveIntensity=.8;
+  else Object.values(TB).forEach(o=>{if(o.t.id!==selId&&!busySet.has(o.t.id))o.mat.emissiveIntensity=.45});
+  ren.render(scene,cam)})(0);
+ return{paint};
+}
+
+</script>
+<script>
+{
+const TABLES=[
+ {id:"R1",name:"Reservado 1",parts:[{x:368,y:119,w:20,d:38},{x:368,y:169,w:20,d:42}],h:1.2,c:"#d070e0",cap:8,kind:"sofa"},
+ {id:"R2",name:"Reservado 2",parts:[{x:490,y:119,w:20,d:38},{x:490,y:169,w:20,d:42}],h:1.2,c:"#d070e0",cap:8,kind:"sofa"},
+ {id:"R3",name:"Reservado 3",parts:[{x:377,y:685,w:22,d:50}],h:1.2,c:"#d070e0",cap:8,kind:"sofa2"},
+ {id:"M1",name:"Mesa 1",parts:[{x:327.5,y:246,w:41,d:22}],h:1.2,c:"#5fb4ea",cap:6,kind:"mesa"},
+ {id:"M2",name:"Mesa 2",parts:[{x:531.5,y:246,w:41,d:22}],h:1.2,c:"#5fb4ea",cap:6,kind:"mesa"},
+ {id:"M3",name:"Mesa 3",parts:[{x:402,y:528,w:18,d:40}],h:1.2,c:"#5fb4ea",cap:6,kind:"mesa"},
+ {id:"B1",name:"Balcón 1",parts:[{x:500,y:533.5,w:40,d:19}],h:2.1,c:"#d4e030",cap:6,kind:"balcon"},
+ {id:"B2",name:"Balcón 2",parts:[{x:640,y:531.5,w:40,d:19}],h:2.1,c:"#d4e030",cap:6,kind:"balcon"}];
+const KIND={sofa:"reservado con sofá en U junto a la pista",sofa2:"reservado con sofá junto a la barra",mesa:"mesa junto a la pista",balcon:"mesa alta en el balcón, con vista a la pista"};
+const PACKS=[{id:"b",name:"Botella + 6 refrescos",price:70},{id:"p",name:"Botella premium + 6 refrescos",price:90},{id:"c",name:"Pack cumpleaños (botella, mesa y 10 entradas)",price:120}];
+const THEMES=[["Opening Semana Santa","DJ residente Marcos Herradón",10],["Noche urbana","Reggaetón y urbano",8],["Remember","Clásicos de los 2000",8],["Sábado Mombay","Residente + DJ invitado",8],["Fiesta neón","Comercial y house",10],["Viernes joven","Entrada gratis hasta la 1:00",6],["Quintos y peñas","Comercial",8],["Fiesta de la primavera","Residente + DJ invitado",10]];
+const DIST=[["Escalona",11],["El Casar de Escalona",10],["Hormigos",11],["Pelahustán",11],["Almorox",17],["Maqueda",20],["Santa Olalla",22],["El Real de San Vicente",24],["Quismondo",26],["Talavera de la Reina",45]];
+const $=s=>document.querySelector(s);
+const esc=v=>String(v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const key=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+const fmt=d=>d.toLocaleDateString("es-ES",{weekday:"short",day:"numeric",month:"short"});
+const fmtL=d=>d.toLocaleDateString("es-ES",{weekday:"long",day:"numeric",month:"long"});
+let store=[];
+try{store=JSON.parse(localStorage.getItem("mombay_res_v1")||"[]")}catch(e){store=[]}
+const save=()=>{try{localStorage.setItem("mombay_res_v1",JSON.stringify(store))}catch(e){}};
+
+// noches: viernes y sábados desde la reapertura (o desde hoy si ya ha pasado)
+const today=new Date();today.setHours(0,0,0,0);
+const opening=new Date(2027,2,26);
+const start=today>opening?today:opening;
+const nights=[];
+for(let i=0;nights.length<10&&i<90;i++){const d=new Date(start);d.setDate(start.getDate()+i);if(d.getDay()===5||d.getDay()===6){const t=THEMES[nights.length%THEMES.length];nights.push({d,k:key(d),theme:t[0],dj:t[1],price:t[2]})}}
+
+let sel=null,curK=nights[0].k;
+const seeded=k=>{let s=0;for(const c of k)s=(s*31+c.charCodeAt(0))%2147483647;return TABLES.filter((t,i)=>((s>>i)&3)===0).map(t=>t.id)};
+const busy=k=>new Set([...seeded(k),...store.filter(r=>r.date===k).map(r=>r.table)]);
+
+function drawTables(){
+ const b=busy(curK);
+ $("#chips").innerHTML=TABLES.map(t=>{const taken=b.has(t.id);return `<button type="button" data-id="${t.id}" aria-pressed="${sel===t.id}" ${taken?"disabled":""}><i style="background:${taken?"#3a3a46":t.c}"></i>${esc(t.name)} · ${t.cap} pax${taken?" · reservada":""}</button>`}).join("");
+ if(window.P3D)P3D.paint(b,sel);
+}
+function drawSel(){
+ const t=TABLES.find(x=>x.id===sel);
+ $("#selbox").innerHTML=t?`<b>${t.name}</b> · hasta ${t.cap} personas · ${KIND[t.kind]}`:`<span class="mute">Toca una mesa libre en el plano o en la lista.</span>`;
+ if(t){$("#pax").max=t.cap;if(+$("#pax").value>t.cap)$("#pax").value=t.cap}
+ const p=PACKS.find(x=>x.id===$("#pack").value);
+ $("#total").textContent=p?`Consumo mínimo: ${p.price} € (pago en el local)`:"";
+}
+function drawMine(){
+ const list=store.slice().sort((a,b)=>a.date<b.date?-1:1);
+ $("#mine").innerHTML=list.length?list.map(r=>{const n=nights.find(x=>x.k===r.date);const t=TABLES.find(x=>x.id===r.table);
+  return `<li><span><b>${esc(r.code)}</b> · ${esc(n?fmt(n.d):r.date)} · ${esc(t?t.name:r.table)} · ${esc(r.pax)} pers.</span><button data-c="${esc(r.code)}">Cancelar</button></li>`}).join(""):`<li class="small">Todavía no tienes reservas en este navegador.</li>`;
+}
+function setNight(k){curK=k;$("#date").value=k;if(sel&&busy(k).has(sel))sel=null;drawTables();drawSel()}
+
+// select de fechas y packs
+$("#date").innerHTML=nights.map(n=>`<option value="${n.k}">${esc(fmt(n.d))} · ${esc(n.theme)}</option>`).join("");
+$("#pack").innerHTML=PACKS.map(p=>`<option value="${p.id}">${esc(p.name)} · ${p.price} €</option>`).join("");
+$("#packs").innerHTML=PACKS.map(p=>`<li><span>${esc(p.name)}</span><b>${p.price} €</b></li>`).join("");
+
+// próxima noche y agenda
+const n0=nights[0];
+$("#next").innerHTML=`<div class="k">Próxima noche</div><div class="d">${esc(fmtL(n0.d))}</div><div>${esc(n0.theme)} · ${esc(n0.dj)}</div><div class="row"><a class="btn" href="#reservas" data-n="${n0.k}">Reservar mesa</a><span style="align-self:center">Entrada ${n0.price} € con copa</span></div>`;
+$("#ag").innerHTML=nights.map(n=>`<div class="ev"><div class="when">${esc(fmt(n.d))}</div><div class="th">${esc(n.theme)}</div><div class="meta">${esc(n.dj)}<br>00:00 · entrada ${n.price} € con copa</div><a class="btn ghost" href="#reservas" data-n="${n.k}">Reservar mesa</a></div>`).join("");
+document.addEventListener("click",e=>{const a=e.target.closest("[data-n]");if(a)setNight(a.dataset.n)});
+
+// distancias
+const mx=Math.max(...DIST.map(d=>d[1]));
+$("#dist").innerHTML=DIST.map(d=>`<li><span>${esc(d[0])}</span><div class="bar" style="width:${(d[1]/mx*100).toFixed(0)}%"></div><b>${d[1]} km</b></li>`).join("");
+
+// plano
+const pickId=id=>{if(!id)return;if(busy(curK).has(id))return;sel=sel===id?null:id;drawTables();drawSel();$("#err").textContent=""};
+$("#chips").addEventListener("click",e=>{const bt=e.target.closest("button[data-id]");if(bt)pickId(bt.dataset.id)});
+window.P3D=initPlan3D(document.getElementById("p3d"),TABLES,pickId);
+drawTables();
+$("#date").addEventListener("change",e=>setNight(e.target.value));
+$("#pack").addEventListener("change",drawSel);
+
+// reserva
+$("#form").addEventListener("submit",e=>{
+ e.preventDefault();
+ const t=TABLES.find(x=>x.id===sel),pax=+$("#pax").value,name=$("#name").value.trim(),phone=$("#phone").value.replace(/\s/g,"");
+ let msg="";
+ if(!t)msg="Elige una mesa libre en el plano.";
+ else if(!(pax>=2&&pax<=t.cap))msg=`Esta mesa admite de 2 a ${t.cap} personas.`;
+ else if(name.length<3)msg="Escribe el nombre de quien reserva.";
+ else if(!/^[6-9]\d{8}$/.test(phone))msg="Escribe un teléfono español de 9 cifras.";
+ else if(!$("#adult").checked)msg="Todas las personas deben ser mayores de 18 años.";
+ else if(!$("#rules").checked)msg="Acepta las normas de acceso para reservar.";
+ $("#err").textContent=msg;if(msg)return;
+ const code="MB-"+Math.random().toString(36).slice(2,6).toUpperCase();
+ const p=PACKS.find(x=>x.id===$("#pack").value);
+ store.push({code,date:curK,table:t.id,pax,name,phone,pack:p.id,at:Date.now()});save();
+ const n=nights.find(x=>x.k===curK);
+ $("#okbox").innerHTML=`<div class="ok"><div class="small">Reserva de demostración guardada en este navegador</div><div class="code">${esc(code)}</div><div>${esc(t.name)} · ${esc(fmtL(n.d))} · ${pax} personas<br>${esc(p.name)} · ${p.price} € de consumo mínimo</div><div class="small" style="margin-top:6px">En la versión real recibirías la confirmación por WhatsApp.</div></div>`;
+ sel=null;$("#form").reset();$("#date").value=curK;drawTables();drawSel();drawMine();
+});
+$("#mine").addEventListener("click",e=>{const c=e.target.dataset.c;if(!c)return;store=store.filter(r=>r.code!==c);save();drawTables();drawMine();$("#okbox").innerHTML=""});
+
+// eventos privados
+$("#pform").addEventListener("submit",e=>{
+ e.preventDefault();
+ const name=$("#pname").value.trim(),phone=$("#pphone").value.replace(/\s/g,""),pax=+$("#ppax").value,d=$("#pdate").value;
+ let msg="";
+ if(!d)msg="Elige una fecha.";else if(!(pax>=10&&pax<=120))msg="Entre 10 y 120 invitados.";else if(name.length<3)msg="Escribe tu nombre.";else if(!/^[6-9]\d{8}$/.test(phone))msg="Escribe un teléfono de 9 cifras.";
+ $("#perr").textContent=msg;if(msg)return;
+ $("#pok").innerHTML=`<div class="ok">Solicitud de demostración preparada: ${esc($("#ptype").value)} para ${pax} personas. En la versión real te llamaríamos en 24 horas.</div>`;
+ $("#pform").reset();
+});
+
+setNight(curK);drawMine();
+}
+</script>
+</body>
+</html>
